@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0d1522">
+<title>Mafia</title>
+<style>
+  :root { --sky: #0d1522; --wall: #1b2940; --line: #33476a; --text: #eef2f8; --dim: #9dadc6;
+          --lamp: #f5c451; --ink: #241a02; --red: #ff8a7a; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  [hidden] { display: none !important; }
+  html, body { margin: 0; height: 100%; background: var(--sky); color: var(--text);
+               font-family: system-ui, -apple-system, Roboto, "Segoe UI", sans-serif; }
+  body { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: manipulation; }
+  button, input { font: inherit; }
+  button { border: 0; border-radius: 8px; color: var(--text); background: var(--wall); padding: 14px; font-size: 18px; }
+  button.main { background: var(--lamp); color: var(--ink); font-weight: 700; width: 100%; font-size: 20px; }
+  button:disabled { opacity: .4; }
+  button:focus-visible { outline: 3px solid var(--text); outline-offset: 2px; }
+
+  #join { min-height: 100%; display: flex; flex-direction: column; justify-content: center; gap: 14px; padding: 24px; max-width: 440px; margin: auto; }
+  #join h1 { font-size: 56px; margin: 0; line-height: 1; }
+  #join label { color: var(--dim); font-size: 18px; }
+  #name, #room { width: 100%; font-size: 22px; padding: 14px; border-radius: 8px; border: 2px solid var(--line);
+          background: var(--wall); color: var(--text); margin-top: 8px; user-select: text; -webkit-user-select: text; }
+  #joinErr { color: var(--red); min-height: 1.5em; font-size: 17px; }
+
+  #game { height: 100%; height: 100dvh; display: flex; flex-direction: column; padding: 12px 14px calc(12px + env(safe-area-inset-bottom)); gap: 10px; }
+  .top { display: flex; justify-content: space-between; gap: 10px; font-size: 17px; color: var(--dim); }
+  #me { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #clock { font-variant-numeric: tabular-nums; color: var(--text); font-weight: 700; min-width: 3em; text-align: right; }
+  #title { font-size: 26px; font-weight: 700; line-height: 1.15; overflow-wrap: anywhere; }
+  #text { font-size: 17px; color: var(--dim); line-height: 1.4; min-height: 1.4em; }
+  #text.bad { color: var(--red); }
+  #list { flex: 1; min-height: 0; overflow-y: auto; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; align-content: start; grid-auto-rows: max-content; }
+  #list button { min-height: 60px; line-height: 1.1; padding: 8px 10px; font-size: 17px; overflow-wrap: anywhere; border: 2px solid var(--line); }
+  #list button.on { background: var(--text); color: #101826; border-color: var(--text); font-weight: 700; }
+  #list div { padding: 8px 10px; border-top: 1px solid var(--line); font-size: 16px; overflow-wrap: anywhere; }
+  #list small { display: block; color: var(--dim); }
+  .dead { text-decoration: line-through; color: var(--dim); }
+  #peek { width: 100%; border: 2px solid var(--line); background: transparent; touch-action: none; }
+  #conn { position: fixed; top: 0; left: 0; right: 0; text-align: center; background: var(--red); color: #1c0905; font-size: 15px; padding: 4px; }
+
+  /* Podgląd zasłania cały ekran nad przyciskiem, tylko dopóki trzymasz palec. */
+  #secret { position: fixed; inset: 0 0 calc(75px + env(safe-area-inset-bottom)) 0; background: var(--sky); padding: 40px 22px; overflow: hidden; }
+  #secret h2 { font-size: 40px; margin: 0 0 6px; color: var(--lamp); }
+  #secret p { font-size: 19px; line-height: 1.4; margin: 0 0 14px; }
+  #secret ul { margin: 0; padding: 0; list-style: none; font-size: 18px; line-height: 1.55; }
+</style>
+<script src="peerjs.min.js"></script>
+<script src="turn.js"></script>
+<script src="polaczenie.js"></script>
+</head>
+<body>
+<form id="join">
+  <h1>Mafia</h1>
+  <label>Twoje imię<input id="name" maxlength="20" autocomplete="off" autocapitalize="words"></label>
+  <label id="roomBox" hidden>Kod gry z ekranu laptopa<input id="room" maxlength="6" autocomplete="off" autocapitalize="characters"></label>
+  <button class="main" id="joinBtn">Dołącz do gry</button>
+  <div id="joinErr" role="status"></div>
+</form>
+
+<div id="game" hidden>
+  <div class="top"><span id="me"></span><span id="stage"></span><span id="clock"></span></div>
+  <div id="title"></div>
+  <div id="text" role="status"></div>
+  <div id="list"></div>
+  <button id="ok" class="main"></button>
+  <button id="peek">Przytrzymaj, żeby podejrzeć</button>
+</div>
+<div id="secret" hidden></div>
+<div id="conn" hidden>Łączenie z grą…</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const ROLE = { mafia: "Mafia", detective: "Detektyw", doctor: "Lekarz", citizen: "Mieszkaniec" };
+const ABOUT = {
+  mafia: "W nocy wspólnie z mafią wybierasz ofiarę. W dzień udawaj zwykłego mieszkańca.",
+  detective: "W nocy sprawdzasz jedną osobę. Wynik zobaczysz tutaj po nocy.",
+  doctor: "W nocy chronisz jedną osobę, możesz siebie. Nie tę samą dwa razy z rzędu.",
+  citizen: "Nie masz nocnej mocy. W nocy wskazujesz podejrzaną osobę, ale to nic nie zmienia. Wskazuj co noc kogoś innego.",
+};
+const TASK = { mafia: "Kogo zabijacie?", detective: "Kogo sprawdzasz?", doctor: "Kogo chronisz?", citizen: "Kogo podejrzewasz?" };
+
+let key = localStorage.getItem("mafia_key"), s = null, endAt = 0;
+let pollNo = 0;
+let peeked = false, warn = "", stageSig = "";
+$("name").value = localStorage.getItem("mafia_name") || "";
+
+function el(tag, cls, text) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text !== undefined) e.textContent = text;
+  return e;
+}
+async function post(path, data) {
+  try { return await api(path, data); }          // api() jest w polaczenie.js
+  catch (e) { return { error: e.message }; }
+}
+
+// ------------------------------------------------------------- dołączanie
+$("join").onsubmit = async e => {
+  e.preventDefault();
+  const name = $("name").value.trim();
+  if (!$("roomBox").hidden) setRoom($("room").value);
+  $("joinBtn").disabled = true;
+  $("joinErr").textContent = "Łączę z grą…";
+  const d = await post("/api/join", { name });
+  if (d.key) { localStorage.setItem("mafia_name", name); enter(d.key); }
+  else if (d.claim) return waitForHost(d.claim, name);
+  $("joinBtn").disabled = false;
+  $("joinErr").textContent = d.error || "";
+};
+async function waitForHost(code, name) {
+  $("joinErr").textContent = "Poczekaj, aż gospodarz wpuści cię na laptopie…";
+  let d = { wait: true };
+  while (d.wait) {
+    await new Promise(r => setTimeout(r, 1500));
+    try { d = await api("/api/claim", { code }); } catch (_) { d = { wait: true }; }
+  }
+  $("joinBtn").disabled = false;
+  $("joinErr").textContent = d.error || "";
+  if (d.key) { localStorage.setItem("mafia_name", name); enter(d.key); }
+}
+function enter(k) { key = k; localStorage.setItem("mafia_key", k); connect(); }
+function leave(why) {
+  pollNo++;                                      // kończy pętlę w connect()
+  s = null; key = null;
+  localStorage.removeItem("mafia_key");
+  hideSecret();
+  $("conn").hidden = true;
+  $("game").hidden = true; $("join").hidden = false;
+  $("joinErr").textContent = { taken: "Twoje miejsce przejął inny telefon.", removed: "Gospodarz usunął cię z gry." }[why] || "";
+}
+
+// ------------------------------------------------------------- połączenie
+// Telefon pyta o stan gry i podaje, który stan już zna (v). Serwer odpowiada dopiero,
+// gdy coś się zmieni, najdalej po 20 s. Wtedy telefon od razu pyta znowu.
+async function connect() {
+  const no = ++pollNo;                           // nowe wywołanie zatrzymuje poprzednią pętlę
+  let v = "";
+  while (key && no === pollNo) {
+    try {
+      // Pierwsze pytanie ma odpowiedź od ręki. Kolejne czekają na zmianę do 20 s.
+      const d = await api("/api/state", { key, v }, v ? 30000 : 8000);
+      if (no !== pollNo) return;
+      if (d.gone) return leave(d.gone);
+      s = d; v = d.v; endAt = performance.now() + (s.left || 0) * 1000;
+      $("conn").hidden = true;
+      render();
+    } catch (e) {
+      if (no !== pollNo) return;
+      $("conn").textContent = e.message; $("conn").hidden = false;
+      v = "";
+      await new Promise(done => setTimeout(done, 1500));
+    }
+  }
+}
+// Uśpiony telefon traci połączenie po cichu, więc po wybudzeniu łączymy się od nowa.
+document.addEventListener("visibilitychange", () => { if (key && !document.hidden) { connect(); stayAwake(); } });
+window.addEventListener("pageshow", e => { if (key && e.persisted) connect(); });
+
+// Prosi telefon, żeby nie gasił ekranu. Działa tylko przez https, czyli przez adres internetowy.
+async function stayAwake() {
+  try { if (navigator.wakeLock) await navigator.wakeLock.request("screen"); } catch (_) {}
+}
+document.addEventListener("click", stayAwake, { once: true });
+
+// ------------------------------------------------------------------ ekran
+// Zasada: bez przytrzymania "podejrzyj" ekran żywego gracza nie może zależeć od jego roli.
+function render() {
+  const me = s.me, ph = s.phase, e = s.event || {}, role = e.role ? ROLE[e.role] : "";
+  $("join").hidden = true; $("game").hidden = false;
+  $("me").textContent = me.name;
+  $("stage").textContent = { night: "Noc " + s.night, day: "Dzień " + s.night, vote: "Głosowanie", morning: "Poranek",
+                             result: "Wynik", roles: "Role", end: "Koniec", lobby: "Poczekalnia" }[ph];
+  const sig = ph + s.night;
+  if (sig !== stageSig) { stageSig = sig; warn = ""; if (ph === "lobby") peeked = false; $("list").scrollTop = 0; }
+
+  const acting = me.alive && (ph === "night" || ph === "vote");
+  let title = "", text = "";
+  if (ph === "lobby") { title = "Jesteś w grze"; text = `W poczekalni: ${s.players.length}. Czekaj na start.`; }
+  else if (ph === "end") { title = s.winner === "mafia" ? "Wygrywa mafia" : "Wygrywają mieszkańcy"; }
+  else if (!me.alive) { title = "Odpadasz z gry"; text = "Przytrzymaj przycisk na dole, żeby zobaczyć role wszystkich. Nic nie zdradzaj żywym!"; }
+  else if (ph === "roles") { title = "Sprawdź swoją rolę"; text = "Zasłoń telefon i przytrzymaj przycisk na dole."; }
+  else if (ph === "night") { title = "Wybierz osobę"; text = "Cisza. Patrz tylko w swój telefon."; }
+  else if (ph === "morning") { title = e.name ? `Tej nocy ginie ${e.name}` : "Tej nocy nikt nie zginął"; text = e.name ? `Rola: ${role}` : ""; }
+  else if (ph === "day") { title = "Kto jest w mafii?"; text = "Rozmawiajcie na głos."; }
+  else if (ph === "vote") { title = "Kto odpada?"; text = "Głosowanie będzie jawne po zakończeniu."; }
+  else if (ph === "result") { title = e.name ? `Odpada ${e.name}` : "Nikt nie odpada"; text = e.name ? `Rola: ${role}` : ""; }
+  $("title").textContent = title;
+  $("text").textContent = warn || text; $("text").className = warn ? "bad" : "";
+
+  if (acting) drawPicks(); else if (ph === "end") drawRoles(); else { $("list").replaceChildren(); listSig = ""; }
+
+  const ok = $("ok");
+  ok.hidden = !(acting || (ph === "roles" && me.alive));
+  ok.textContent = me.confirmed ? (ph === "roles" ? "Czekamy na innych" : "Zatwierdzone. Możesz jeszcze zmienić") : ph === "roles" ? "Rozumiem" : "Zatwierdź";
+  ok.disabled = me.confirmed || (ph === "roles" ? !peeked : me.pick === null);
+  $("peek").hidden = ph === "lobby" || ph === "end";
+  if ($("peek").hidden) hideSecret();
+  if (!$("secret").hidden) fillSecret();
+  tickClock();
+}
+
+const byName = (a, b) => a.name.localeCompare(b.name, "pl");
+let listSig = "";
+// Przyciski budujemy raz na etap. Gdyby powstawały od nowa przy każdej wiadomości, dotknięcie mogłoby przepaść.
+function drawPicks() {
+  const vote = s.phase === "vote";
+  const who = s.players.filter(p => p.alive && !(vote && p.n === s.me.n)).sort(byName);
+  const sig = s.phase + who.map(p => p.n);
+  if (sig !== listSig) {
+    listSig = sig;
+    const items = who.map(p => [p.n, p.name]);
+    if (vote) items.push(["abstain", "Wstrzymuję się"]);
+    $("list").replaceChildren(...items.map(([id, name]) => {
+      const b = el("button", "", name);
+      b.dataset.id = id;
+      b.onclick = () => choose(id);
+      return b;
+    }));
+  }
+  for (const b of $("list").children) {
+    const on = b.dataset.id === String(s.me.pick);
+    b.className = on ? "on" : "";
+    b.setAttribute("aria-pressed", on);
+  }
+}
+function drawRoles() {
+  listSig = "";
+  $("list").replaceChildren(...[...s.players].sort(byName).map(p => {
+    const d = el("div");
+    d.append(el("span", p.alive ? "" : "dead", p.name), el("small", "", ROLE[p.role] || ""));
+    return d;
+  }));
+}
+// Wybór i zatwierdzenie wysyłamy po kolei. Przy słabym zasięgu mogłyby dojść w odwrotnej kolejności.
+let sending = Promise.resolve();
+const inOrder = job => sending = sending.then(job);
+
+async function choose(id) {
+  warn = "";
+  s.me.pick = id; s.me.confirmed = false; render();        // od razu, bez czekania na serwer
+  const d = await inOrder(() => post("/api/pick", { key, target: id }));
+  if (d.error) { warn = d.error; if (s) render(); }
+}
+$("ok").onclick = async () => {
+  const d = await inOrder(() => post("/api/confirm", { key }));
+  warn = d.error || "";
+  if (s) render();
+};
+
+// --------------------------------------------------------------- podgląd
+function fillSecret() {
+  const me = s.me, box = $("secret"), out = [];
+  if (!me.alive) {                 // kto odpadł, widzi wszystkich, ale też tylko pod palcem
+    for (const role of Object.keys(ROLE)) {
+      const p = el("p", "", ROLE[role] + ": ");
+      s.players.filter(q => q.role === role).sort(byName).forEach((q, i) =>
+        p.append(i ? ", " : "", el("span", q.alive ? "" : "dead", q.name)));
+      out.push(p);
+    }
+    return box.replaceChildren(...out);
+  }
+  out.push(el("h2", "", ROLE[me.role]), el("p", "", s.phase === "night" ? TASK[me.role] : ABOUT[me.role]));
+  const list = (head, rows) => {
+    if (!rows.length) return;
+    const ul = el("ul");
+    rows.forEach(r => ul.append(el("li", "", r)));
+    out.push(el("p", "", head), ul);
+  };
+  if (me.role === "mafia") {
+    if (!me.mates.length) out.push(el("p", "", "Działasz w pojedynkę."));
+    list("Wspólnicy:", me.mates.map(m => m.name + (!m.alive ? " (odpada)" : m.pick ? " → " + m.pick : "")));
+  }
+  if (me.role === "detective") list("Sprawdzone osoby:", me.checks.map(c => `${c.name}: ${c.mafia ? "mafia" : "nie mafia"}`));
+  if (me.role === "doctor" && me.last) out.push(el("p", "", `Ostatniej nocy: ${me.last}. Teraz wybierz kogoś innego.`));
+  box.replaceChildren(...out);
+}
+function showSecret(e) {
+  e.preventDefault();
+  if (!s || !s.me.role) return;
+  peeked = true;
+  fillSecret();
+  $("secret").hidden = false;
+}
+function hideSecret() {
+  if ($("secret").hidden) return;
+  $("secret").hidden = true;
+  if (s) render();
+}
+$("peek").addEventListener("pointerdown", showSecret);
+for (const ev of ["pointerup", "pointercancel", "blur"]) window.addEventListener(ev, hideSecret);
+document.addEventListener("visibilitychange", hideSecret);
+document.addEventListener("contextmenu", e => e.preventDefault());
+$("peek").addEventListener("keydown", e => { if (e.key === " " || e.key === "Enter") showSecret(e); });
+$("peek").addEventListener("keyup", hideSecret);
+
+function tickClock() {
+  if (!s || s.left === null) { $("clock").textContent = ""; return; }
+  const left = Math.ceil(s.paused ? s.left : Math.max(0, (endAt - performance.now()) / 1000));
+  $("clock").textContent = s.paused ? "pauza" : Math.floor(left / 60) + ":" + String(left % 60).padStart(2, "0");
+}
+setInterval(tickClock, 250);
+
+$("roomBox").hidden = !needRoom();
+if (key && !needRoom()) connect();
+</script>
+</body>
+</html>
