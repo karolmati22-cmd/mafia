@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mafia — ekran główny</title>
+<script src="qrcode.js"></script>
+<script src="peerjs.min.js"></script>
+<script src="turn.js"></script>
+<script src="gra.js"></script>
+<script src="most.js"></script>
+<script src="boty.js"></script>
+<style>
+  /* Pomysł na ekran: miasto nocą. Każdy gracz to okno. Światło gaśnie, gdy odpada. */
+  :root { --sky: #0d1522; --wall: #18243a; --line: #2b3b58; --text: #eef2f8; --dim: #93a3bd;
+          --lamp: #f5c451; --ink: #241a02; --red: #ff7a68; }
+  body.day { --sky: #24405c; --wall: #2f4f6f; --line: #4b6c8d; --dim: #c0d0e0; }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html, body { height: 100%; margin: 0; }
+  body { background: var(--sky); color: var(--text); font-family: Bahnschrift, "Segoe UI", system-ui, sans-serif;
+         display: flex; flex-direction: column; transition: background 1.5s; }
+  header { display: flex; justify-content: space-between; align-items: baseline; padding: 20px 36px 0; min-height: 84px; }
+  #stage { font-size: 34px; font-weight: 600; }
+  #clock { font-size: 60px; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1; }
+  #clock.low { color: var(--red); }
+  main { flex: 1; min-height: 0; overflow: auto; padding: 8px 36px 16px; display: flex; flex-direction: column; gap: 22px; }
+  #say { text-align: center; margin: auto 0; }
+  #big { font-size: clamp(38px, 5.4vw, 84px); font-weight: 700; line-height: 1.08; overflow-wrap: anywhere; }
+  #small { font-size: clamp(20px, 2vw, 30px); color: var(--dim); margin-top: 12px; }
+  #votes { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 6px 32px; font-size: 20px; }
+  #votes div { border-top: 1px solid var(--line); padding: 6px 0; }
+  #votes b { color: var(--lamp); }
+
+  #lobby { display: flex; gap: 40px; align-items: center; justify-content: center; margin: auto 0; flex-wrap: wrap; }
+  #qr { background: #fff; padding: 14px; border-radius: 10px; width: 290px; height: 290px; }
+  #qr svg { width: 100%; height: 100%; display: block; }
+  #join { max-width: 560px; }
+  #join h1 { font-size: 72px; margin: 0; line-height: 1; }
+  #join p { font-size: 24px; color: var(--dim); margin: 14px 0; line-height: 1.35; }
+  #url { font-size: 28px; overflow-wrap: anywhere; font-weight: 700; color: var(--lamp); user-select: all; }
+
+  #city { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 8px; }
+  .win { background: var(--lamp); color: var(--ink); min-height: 54px; padding: 6px 10px; border-radius: 3px;
+         font-size: 19px; font-weight: 600; line-height: 1.1; display: flex; flex-direction: column; justify-content: center;
+         overflow-wrap: anywhere; position: relative; transition: background 1s, color 1s; }
+  .win small { font-size: 14px; font-weight: 400; }
+  .win.dead { background: var(--wall); color: var(--dim); }
+  .win.dead span { text-decoration: line-through; }
+  .win.dead .maf { color: var(--red); font-weight: 700; }
+  .win.off { outline: 2px dashed var(--red); outline-offset: -2px; }
+  .win button { position: absolute; top: 2px; right: 2px; padding: 2px 8px; font-size: 16px; background: transparent;
+                color: inherit; border: 0; opacity: 0; }
+  .win:hover button, .win button:focus-visible { opacity: 1; }
+
+  #claims { display: flex; flex-direction: column; gap: 8px; }
+  #claims div, #notice { background: var(--text); color: #141c2a; padding: 10px 16px; border-radius: 6px; font-size: 22px;
+                         display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+  footer { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; padding: 12px 36px 18px; border-top: 1px solid var(--line); }
+  button, select, input { font: inherit; }
+  button { font-size: 19px; padding: 10px 20px; border-radius: 6px; border: 1px solid var(--dim); background: transparent;
+           color: var(--text); cursor: pointer; }
+  button.main { background: var(--lamp); border-color: var(--lamp); color: var(--ink); font-weight: 700; }
+  button:disabled { opacity: .45; cursor: default; }
+  #claims button { color: #141c2a; border-color: #141c2a; }
+  button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px solid var(--text); outline-offset: 2px; }
+  #msg { color: var(--red); font-size: 19px; }
+  #settings { display: flex; gap: 10px 20px; flex-wrap: wrap; font-size: 17px; align-items: center; justify-content: center; }
+  #settings input[type=number] { width: 70px; padding: 5px; }
+  #settings input[type=checkbox] { width: 20px; height: 20px; vertical-align: middle; }
+  @media (max-height: 800px) { #qr { width: 230px; height: 230px; } #join h1 { font-size: 56px; } .win { min-height: 46px; font-size: 17px; } }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<header><div id="stage"></div><div id="clock"></div></header>
+<main>
+  <div id="claims"></div>
+  <div id="notice" hidden></div>
+  <section id="lobby" hidden>
+    <div id="qr"></div>
+    <div id="join">
+      <h1>Mafia</h1>
+      <p id="how"></p>
+      <div id="url"></div>
+    </div>
+  </section>
+  <section id="settings" hidden>
+    <label>Mafia <input type="number" id="s-mafia" min="1" max="14"></label>
+    <label>Detektywi <input type="number" id="s-detective" min="0" max="5"></label>
+    <label>Lekarze <input type="number" id="s-doctor" min="0" max="5"></label>
+    <button id="auto">Dobierz role automatycznie</button>
+    <label>Noc (s) <input type="number" id="s-night" min="15" max="300" step="5"></label>
+    <label>Dyskusja (s) <input type="number" id="s-day" min="30" max="1800" step="30"></label>
+    <label>Głosowanie (s) <input type="number" id="s-vote" min="15" max="300" step="5"></label>
+    <label><input type="checkbox" id="s-safeFirst"> Pierwsza noc bez ofiary</label>
+    <button id="clear">Usuń wszystkich graczy</button>
+  </section>
+  <section id="say"><div id="big"></div><div id="small"></div></section>
+  <section id="votes"></section>
+  <section id="city"></section>
+</main>
+<footer hidden>
+  <button id="go" class="main"></button>
+  <button id="minute">Dodaj minutę</button>
+  <button id="pause"></button>
+  <button id="code"></button>
+  <button id="stop">Przerwij grę</button>
+  <button id="full">Pełny ekran</button>
+  <span id="msg" role="status"></span>
+</footer>
+
+<script>
+// Cała gra działa w tej karcie: zasady są w gra.js, łączność z telefonami w most.js.
+const $ = id => document.getElementById(id);
+const ROLE = { mafia: "Mafia", detective: "Detektyw", doctor: "Lekarz", citizen: "Mieszkaniec" };
+let s = null, endAt = null, phaseSince = 0, showCode = false;
+
+// Tworzy element z tekstem. Imiona wpisują gracze, więc nigdy nie wstawiamy ich jako HTML.
+function el(tag, cls, text) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text !== undefined) e.textContent = text;
+  return e;
+}
+
+function send(action, extra) {
+  const d = game.host(action, extra);
+  changed();
+  $("msg").textContent = d.error || $("msg").textContent;
+}
+
+const people = n => n === 1 ? "1 osoba" : [2, 3, 4].includes(n % 10) && ![12, 13, 14].includes(n % 100) ? n + " osoby" : n + " osób";
+
+// Co widać na środku ekranu w każdym etapie: [nagłówek, duży napis, mały napis]
+function words() {
+  const e = s.event || {}, role = e.role ? ROLE[e.role] : "";
+  switch (s.phase) {
+    case "lobby": return [`W poczekalni: ${people(s.players.length)}`, "", ""];
+    case "roles": return ["Rozdanie ról", "Sprawdź swoją rolę", `Nikomu nie pokazuj telefonu. Gotowe: ${s.voted} z ${s.voters}`];
+    case "night": return [`Noc ${s.night}`, "Miasto śpi", "Cisza. Każdy patrzy tylko w swój telefon i wybiera osobę."];
+    case "morning": return [`Poranek po nocy ${s.night}`,
+      e.name ? `Tej nocy ginie ${e.name}` : "Tej nocy nikt nie zginął",
+      e.name ? `Rola: ${role}` : e.trial ? "Pierwsza noc była na próbę." : ""];
+    case "day": return [`Dzień ${s.night}`, "Kto jest w mafii?", "Rozmawiajcie na głos. Potem głosowanie."];
+    case "vote": return [`Głosowanie ${s.night}`, "Kto odpada?", `Zagłosowało ${s.voted} z ${s.voters}`];
+    case "result": return [`Wynik głosowania ${s.night}`,
+      e.name ? `Odpada ${e.name}` : e.tie ? "Remis. Nikt nie odpada" : "Nikt nie odpada", e.name ? `Rola: ${role}` : ""];
+    case "end": return ["Koniec gry", s.winner === "mafia" ? "Wygrywa mafia" : "Wygrywają mieszkańcy",
+      e.name ? `Na koniec odpada ${e.name}. Rola: ${role}` : ""];
+  }
+}
+
+function render() {
+  const ph = s.phase, lobby = ph === "lobby";
+  const [stage, big, small] = words();
+  $("stage").textContent = stage; $("big").textContent = big; $("small").textContent = small;
+  document.body.className = ["morning", "day", "vote", "result"].includes(ph) ? "day" : "";
+  $("settings").hidden = !lobby;
+  $("lobby").hidden = !lobby && !showCode;       // kod można pokazać też w trakcie gry
+  $("say").hidden = lobby || showCode;
+  $("code").hidden = lobby; $("code").textContent = showCode ? "Ukryj kod QR" : "Pokaż kod QR";
+  $("notice").hidden = !s.notice; $("notice").textContent = s.notice || "";
+
+  $("claims").replaceChildren(...s.claims.map(c => {
+    const d = el("div", "", `${c.name} prosi o powrót z innego telefonu.`);
+    const yes = el("button", "", "Wpuść"), no = el("button", "", "Odrzuć");
+    yes.onclick = () => send("approve", { id: c.id });
+    no.onclick = () => send("deny", { id: c.id });
+    d.append(yes, no);
+    return d;
+  }));
+
+  const votes = ph === "result" || (ph === "end" && s.event && s.event.type === "vote") ? s.event.votes : [];
+  $("votes").hidden = !votes.length || showCode;
+  $("votes").replaceChildren(...votes.map(v => {
+    const d = el("div");
+    d.append(el("b", "", `${v.name || "Wstrzymali się"} (${v.voters.length}) `), v.voters.join(", "));
+    return d;
+  }));
+
+  drawCity();
+  if (lobby) drawSettings();
+
+  const go = { lobby: "Rozpocznij grę", roles: "Zacznij noc", morning: "Zacznij dyskusję", day: "Zacznij głosowanie",
+               result: "Zacznij noc", end: "Nowa gra z tymi samymi graczami" }[ph];
+  $("go").hidden = !go; $("go").textContent = go || "";
+  $("go").disabled = lobby && !!s.problem;
+  if (lobby) $("msg").textContent = s.problem || "";
+  else $("msg").textContent = "";
+  $("clear").hidden = !s.players.length;
+  $("stop").hidden = lobby || ph === "end";
+  $("minute").hidden = ph !== "day";
+  $("pause").hidden = s.left === null; $("pause").textContent = s.paused ? "Wznów" : "Pauza";
+  tickClock();
+}
+
+// Okna przebudowujemy tylko, gdy coś się zmieniło, żeby kliknięcie nie trafiło w znikający przycisk.
+let citySig = "";
+function drawCity() {
+  const sig = s.phase + JSON.stringify(s.players);
+  if (sig === citySig) return;
+  citySig = sig;
+  $("city").replaceChildren(...s.players.map(p => {
+    const w = el("div", "win" + (p.alive ? "" : " dead") + (p.alive && !p.online && s.phase !== "end" ? " off" : ""));
+    if (p.name.split(" ").some(word => word.length > 11)) w.style.fontSize = "14px";   // długie słowo ma się zmieścić
+    w.append(el("span", "", p.name));
+    if (p.role) w.append(el("small", p.role === "mafia" ? "maf" : "", ROLE[p.role]));
+    else if (!p.online) w.append(el("small", "", "rozłączony telefon"));
+    if (p.alive && s.phase !== "end") {
+      const x = el("button", "", "×");
+      x.title = x.ariaLabel = `Usuń z gry: ${p.name}`;
+      x.onclick = () => {
+        const extra = s.phase === "lobby" ? "" : " Rola zostanie ujawniona wszystkim.";
+        if (confirm(`Usunąć z gry: ${p.name}?${extra}`)) send("remove", { n: p.n });
+      };
+      w.append(x);
+    }
+    return w;
+  }));
+}
+
+function drawSettings() {
+  for (const k of ["mafia", "detective", "doctor", "night", "day", "vote"]) {
+    const box = $("s-" + k);
+    if (document.activeElement !== box) box.value = k in s.roles ? s.roles[k] : s.settings[k];
+  }
+  $("s-safeFirst").checked = s.settings.safeFirst;
+}
+for (const k of ["mafia", "detective", "doctor", "night", "day", "vote"])
+  $("s-" + k).onchange = e => { const v = parseInt(e.target.value, 10); e.target.blur(); if (!isNaN(v)) send("settings", { [k]: v }); };
+$("s-safeFirst").onchange = e => send("settings", { safeFirst: e.target.checked });
+$("auto").onclick = () => send("settings", { mafia: null, detective: null, doctor: null });
+
+// Ten sam przycisk prowadzi przez kolejne etapy. Tuż po zmianie etapu ignorujemy kliknięcia,
+// żeby podwójne kliknięcie nie przeskoczyło całej dyskusji.
+$("go").onclick = () => performance.now() - phaseSince > 1200 && send(s.phase === "lobby" ? "start" : s.phase === "end" ? "newGame" : "next");
+$("minute").onclick = () => send("addMinute");
+$("pause").onclick = () => send("pause");
+$("stop").onclick = () => confirm("Przerwać tę grę i wrócić do poczekalni? Gracze zostają.") && send("newGame");
+$("clear").onclick = () => {
+  if (confirm("Usunąć wszystkich graczy z poczekalni?")) for (const p of s.players) send("remove", { n: p.n });
+};
+$("code").onclick = () => { showCode = !showCode; render(); };
+$("full").onclick = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
+
+function tickClock() {
+  if (!s || s.left === null) { $("clock").textContent = ""; return; }
+  const left = Math.ceil(s.paused ? s.left : Math.max(0, (endAt - performance.now()) / 1000));
+  $("clock").textContent = Math.floor(left / 60) + ":" + String(left % 60).padStart(2, "0");
+  $("clock").className = left <= 10 ? "low" : "";
+}
+setInterval(tickClock, 250);
+
+// ------------------------------------------------- adres dla telefonów i kod QR
+// Kod pokoju pamięta przeglądarka, więc link jest zawsze ten sam. Można go też podać
+// w adresie (ekran.html?pokoj=ABCDEF), żeby przenieść link na inny komputer.
+const params = new URLSearchParams(location.search);
+function roomCode() {
+  const letters = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";      // bez znaków łatwych do pomylenia (0/O, 1/I/L)
+  const ok = c => c.length === 6 && [...c].every(x => letters.includes(x));
+  let code = (params.get("pokoj") || "").toUpperCase();
+  if (!ok(code)) code = localStorage.getItem("mafia_ekran_kod") || "";
+  if (!ok(code)) code = Array.from({ length: 6 }, () => letters[Math.floor(secureRandom() * letters.length)]).join("");
+  localStorage.setItem("mafia_ekran_kod", code);
+  return code;
+}
+const room = roomCode();
+function showAddress() {                         // wywołuje też most.js, gdy zmieni się połączenie
+  const ready = internet.state === "ready";
+  $("how").textContent = ready ? "Zeskanuj kod telefonem albo wpisz adres w przeglądarce. Działa też na danych komórkowych."
+    : internet.state === "busy" ? "Kod gry jest jeszcze zajęty. Jeśli to nie minie po kilku sekundach, gra jest włączona gdzie indziej: na innym komputerze albo w Mafia.exe. Zamknij ją tam."
+    : "Łączę z internetem… Jeśli trwa to dłużej niż minutę, komputer nie ma internetu.";
+  const url = ready ? new URL("./?pokoj=" + room, location.href).href : "";
+  $("url").textContent = url;
+  $("qr").hidden = !ready;
+  if (!ready) return;
+  const q = qrcode(0, "M"); q.addData(url); q.make();
+  $("qr").innerHTML = q.createSvgTag({ cellSize: 4, margin: 0, scalable: true });
+}
+
+// ------------------------------------------------------------------ silnik gry
+const game = new Game();
+const SAVE = "mafia_ekran_gra", KEEP_HOURS = 12;
+
+function save() { localStorage.setItem(SAVE, game.save()); }
+function restore() {                             // po odświeżeniu strony gra trwa dalej
+  try {
+    const text = localStorage.getItem(SAVE);
+    if (text && Date.now() / 1000 - JSON.parse(text).savedAt < KEEP_HOURS * 3600) game.load(text);
+  } catch (e) { console.warn("Nie udało się wczytać zapisanej gry:", e); }
+}
+
+// Wywoływać po każdej zmianie w grze: zapis, ekran laptopa, telefony.
+function changed() {
+  save();
+  const before = s && s.phase;
+  s = game.viewHost();
+  if (s.phase !== before) phaseSince = performance.now();
+  endAt = performance.now() + (s.left || 0) * 1000;
+  render();
+  answerPhones();
+}
+
+async function stayAwake() {                     // nie wygaszaj ekranu laptopa
+  try { if (navigator.wakeLock && !document.hidden) await navigator.wakeLock.request("screen"); } catch (_) {}
+}
+document.addEventListener("visibilitychange", stayAwake);
+
+function start() {
+  restore();
+  document.querySelector("footer").hidden = false;
+  if (params.has("boty")) addBots(Number(params.get("boty")) || 10);
+  changed();
+  showAddress();
+  openRoom(room);
+  stayAwake();
+  let n = 0;
+  setInterval(() => {
+    if (game.tick()) return changed();
+    if (++n % 4 === 0) { save(); answerPhones(); }        // co 2 s
+    if (n % 10 === 0) changed();                          // co 5 s: kto się rozłączył
+  }, 500);
+}
+
+// Dwie karty prowadziłyby dwie różne gry. Blokada wpuszcza jedną, druga czeka na jej zamknięcie.
+$("big").textContent = "Gra jest otwarta w innej karcie";
+$("small").textContent = "Wróć do tamtej karty albo ją zamknij. Wtedy gra pojawi się tutaj.";
+$("say").style.visibility = "hidden";
+setTimeout(() => { $("say").style.visibility = ""; }, 700);
+navigator.locks.request("mafia-ekran", () => { start(); return new Promise(() => {}); });
+</script>
+</body>
+</html>
