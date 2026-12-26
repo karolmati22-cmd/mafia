@@ -1,0 +1,29 @@
+/* Wspólny wygląd ekranu gry i telefonów: film noir z lat 30.
+   Kolory zmieniasz tutaj, w jednym miejscu. Czcionki leżą w folderze czcionki (darmowa licencja OFL). */
+
+@font-face { font-family: Limelight; src: url(czcionki/limelight-400-latin.woff2) format("woff2"); font-display: swap; }
+@font-face { font-family: Limelight; src: url(czcionki/limelight-400-latin-ext.woff2) format("woff2"); font-display: swap;
+             unicode-range: U+0100-02BA, U+1E00-1E9F, U+1EF2-1EFF, U+20A0-20AB; }
+@font-face { font-family: Abril; src: url(czcionki/abril-fatface-400-latin.woff2) format("woff2"); font-display: swap; }
+@font-face { font-family: Abril; src: url(czcionki/abril-fatface-400-latin-ext.woff2) format("woff2"); font-display: swap;
+             unicode-range: U+0100-02BA, U+1E00-1E9F, U+1EF2-1EFF, U+20A0-20AB; }
+@font-face { font-family: Barlow; font-weight: 500; src: url(czcionki/barlow-condensed-500-latin.woff2) format("woff2"); font-display: swap; }
+@font-face { font-family: Barlow; font-weight: 500; src: url(czcionki/barlow-condensed-500-latin-ext.woff2) format("woff2"); font-display: swap;
+             unicode-range: U+0100-02BA, U+1E00-1E9F, U+1EF2-1EFF, U+20A0-20AB; }
+@font-face { font-family: Barlow; font-weight: 700; src: url(czcionki/barlow-condensed-700-latin.woff2) format("woff2"); font-display: swap; }
+@font-face { font-family: Barlow; font-weight: 700; src: url(czcionki/barlow-condensed-700-latin-ext.woff2) format("woff2"); font-display: swap;
+             unicode-range: U+0100-02BA, U+1E00-1E9F, U+1EF2-1EFF, U+20A0-20AB; }
+
+:root {
+  --ink: #140a0f;        /* prawie czarny, tło */
+  --suit: #25131b;       /* ciemny garnitur: przyciski i panele */
+  --line: #5a3340;       /* obrysy */
+  --blood: #c4202f;      /* krawat, akcent */
+  --red: #ff8276;        /* czerwony tekst, czytelny na ciemnym */
+  --lamp: #efb243;       /* światło lamp */
+  --bone: #f5e6c8;       /* jasny tekst i papier */
+  --dim: #c6a99c;        /* tekst mniej ważny */
+  --show: Limelight, "Bahnschrift", serif;                       /* tytuły */
+  --news: Abril, Georgia, serif;                                 /* gazeta */
+  --body: Barlow, Bahnschrift, "Roboto Condensed", system-ui, sans-serif;
+}

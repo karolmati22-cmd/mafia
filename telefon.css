@@ -1,0 +1,59 @@
+/* Wygląd telefonu gracza. Wspólne kolory i czcionki: styl.css. Rysunki: grafika.js. */
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+[hidden] { display: none !important; }
+html, body { margin: 0; height: 100%; color: var(--bone); font-family: var(--body); font-weight: 500; }
+/* tło: prążki jak na garniturze */
+html { background: repeating-linear-gradient(90deg, #ffffff0b 0 1px, #0000 1px 15px), linear-gradient(#170b11, #35131d) var(--ink); }
+body { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: manipulation; }
+button, input { font: inherit; }
+button { border: 0; border-radius: 5px; color: var(--bone); background: var(--suit); padding: 13px; font-size: 20px; }
+button.main { background: var(--blood); color: #fff; font-weight: 700; width: 100%; font-size: 22px; }
+button:disabled, button.main:disabled { background: var(--suit); color: var(--dim); }
+button:focus-visible { outline: 3px solid var(--bone); outline-offset: 2px; }
+
+#join { min-height: 100%; display: flex; flex-direction: column; justify-content: center; gap: 12px; padding: 20px 24px; max-width: 440px; margin: auto; }
+#join h1 { font: 76px/.9 var(--show); margin: 0 0 6px; text-align: center; text-shadow: 4px 4px 0 var(--blood); }
+#hero svg { display: block; width: 100%; height: min(34vh, 250px); }
+#join label { color: var(--dim); font-size: 20px; }
+#name, #room { width: 100%; font-size: 24px; padding: 12px 14px; border-radius: 5px; border: 2px solid var(--lamp);
+        background: var(--ink); color: var(--bone); margin-top: 6px; user-select: text; -webkit-user-select: text; }
+#hostLink { color: var(--dim); font-size: 18px; }
+#joinErr { color: var(--red); min-height: 1.5em; font-size: 19px; }
+
+#game { height: 100%; height: 100dvh; display: flex; flex-direction: column; padding: 12px 14px calc(12px + env(safe-area-inset-bottom)); gap: 10px; }
+.top { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; font-size: 19px; color: var(--dim);
+       border-bottom: 1px solid var(--line); padding-bottom: 6px; }
+#me { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#stage { color: var(--lamp); white-space: nowrap; }
+#clock { font-variant-numeric: tabular-nums; color: var(--bone); font-weight: 700; font-size: 22px; min-width: 3em; text-align: right; }
+#title { font: 30px/1.1 var(--show); overflow-wrap: anywhere; }
+#text { font-size: 19px; color: var(--dim); line-height: 1.3; min-height: 1.3em; }
+#text.bad { color: var(--red); }
+#pic { flex: 1; min-height: 0; display: flex; }
+#pic svg { width: 100%; height: 100%; max-height: 400px; margin: auto; }
+#list { flex: 1; min-height: 0; overflow-y: auto; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; align-content: start; grid-auto-rows: max-content; }
+#list button { min-height: 62px; line-height: 1.05; padding: 6px 8px 6px 4px; font-size: 19px; overflow-wrap: anywhere; text-align: left;
+               border: 2px solid var(--line); display: flex; align-items: center; gap: 4px; }
+#list button span { min-width: 0; }
+#list .person { width: 50px; height: 42px; flex: none; fill: var(--dim); }
+#list button.on { background: var(--lamp); color: var(--ink); border-color: var(--lamp); font-weight: 700; }
+#list button.on .person { fill: var(--ink); }
+#list div { padding: 7px 10px; border-top: 1px solid var(--line); font-size: 19px; line-height: 1.15; overflow-wrap: anywhere; }
+#list small { display: block; color: var(--dim); font-size: 17px; }
+#list small.maf { color: var(--red); }
+.dead { text-decoration: line-through; color: var(--dim); }
+#peek { width: 100%; border: 2px solid var(--lamp); background: var(--ink); touch-action: none; }
+#conn { position: fixed; top: 0; left: 0; right: 0; text-align: center; background: var(--red); color: var(--ink); font-size: 17px; padding: 4px; }
+
+/* Podgląd zasłania cały ekran nad przyciskiem, tylko dopóki trzymasz palec.
+   Rysunek kurczy się, gdy jest dużo tekstu: ważniejsza jest lista wspólników. */
+#secret { position: fixed; inset: 0 0 calc(75px + env(safe-area-inset-bottom)) 0; background: var(--ink); padding: 16px 22px 8px; overflow: hidden;
+          display: flex; flex-direction: column; }
+#secret > * { flex: none; }
+#secret > svg { flex: 0 1 300px; min-height: 0; width: 100%; margin-bottom: 10px; }
+#secret h2 { font: 42px/1 var(--show); margin: 0 0 8px; color: var(--lamp); text-align: center; }
+#secret p { font-size: 20px; line-height: 1.3; margin: 0 0 10px; }
+#secret ul { margin: 0; padding: 0; list-style: none; font-size: 20px; line-height: 1.4; }
+.smoke { animation: smoke 4s ease-in-out infinite; }
+@keyframes smoke { 50% { transform: translateY(-5px); opacity: .3; } }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; } }

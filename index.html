@@ -3,58 +3,18 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#0d1522">
+<meta name="theme-color" content="#170b11">
 <title>Mafia</title>
-<style>
-  :root { --sky: #0d1522; --wall: #1b2940; --line: #33476a; --text: #eef2f8; --dim: #9dadc6;
-          --lamp: #f5c451; --ink: #241a02; --red: #ff8a7a; }
-  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-  [hidden] { display: none !important; }
-  html, body { margin: 0; height: 100%; background: var(--sky); color: var(--text);
-               font-family: system-ui, -apple-system, Roboto, "Segoe UI", sans-serif; }
-  body { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: manipulation; }
-  button, input { font: inherit; }
-  button { border: 0; border-radius: 8px; color: var(--text); background: var(--wall); padding: 14px; font-size: 18px; }
-  button.main { background: var(--lamp); color: var(--ink); font-weight: 700; width: 100%; font-size: 20px; }
-  button:disabled { opacity: .4; }
-  button:focus-visible { outline: 3px solid var(--text); outline-offset: 2px; }
-
-  #join { min-height: 100%; display: flex; flex-direction: column; justify-content: center; gap: 14px; padding: 24px; max-width: 440px; margin: auto; }
-  #join h1 { font-size: 56px; margin: 0; line-height: 1; }
-  #join label { color: var(--dim); font-size: 18px; }
-  #name, #room { width: 100%; font-size: 22px; padding: 14px; border-radius: 8px; border: 2px solid var(--line);
-          background: var(--wall); color: var(--text); margin-top: 8px; user-select: text; -webkit-user-select: text; }
-  #hostLink { color: var(--dim); font-size: 17px; }
-  #joinErr { color: var(--red); min-height: 1.5em; font-size: 17px; }
-
-  #game { height: 100%; height: 100dvh; display: flex; flex-direction: column; padding: 12px 14px calc(12px + env(safe-area-inset-bottom)); gap: 10px; }
-  .top { display: flex; justify-content: space-between; gap: 10px; font-size: 17px; color: var(--dim); }
-  #me { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  #clock { font-variant-numeric: tabular-nums; color: var(--text); font-weight: 700; min-width: 3em; text-align: right; }
-  #title { font-size: 26px; font-weight: 700; line-height: 1.15; overflow-wrap: anywhere; }
-  #text { font-size: 17px; color: var(--dim); line-height: 1.4; min-height: 1.4em; }
-  #text.bad { color: var(--red); }
-  #list { flex: 1; min-height: 0; overflow-y: auto; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; align-content: start; grid-auto-rows: max-content; }
-  #list button { min-height: 60px; line-height: 1.1; padding: 8px 10px; font-size: 17px; overflow-wrap: anywhere; border: 2px solid var(--line); }
-  #list button.on { background: var(--text); color: #101826; border-color: var(--text); font-weight: 700; }
-  #list div { padding: 8px 10px; border-top: 1px solid var(--line); font-size: 16px; overflow-wrap: anywhere; }
-  #list small { display: block; color: var(--dim); }
-  .dead { text-decoration: line-through; color: var(--dim); }
-  #peek { width: 100%; border: 2px solid var(--line); background: transparent; touch-action: none; }
-  #conn { position: fixed; top: 0; left: 0; right: 0; text-align: center; background: var(--red); color: #1c0905; font-size: 15px; padding: 4px; }
-
-  /* Podgląd zasłania cały ekran nad przyciskiem, tylko dopóki trzymasz palec. */
-  #secret { position: fixed; inset: 0 0 calc(75px + env(safe-area-inset-bottom)) 0; background: var(--sky); padding: 40px 22px; overflow: hidden; }
-  #secret h2 { font-size: 40px; margin: 0 0 6px; color: var(--lamp); }
-  #secret p { font-size: 19px; line-height: 1.4; margin: 0 0 14px; }
-  #secret ul { margin: 0; padding: 0; list-style: none; font-size: 18px; line-height: 1.55; }
-</style>
+<link rel="stylesheet" href="styl.css">
+<link rel="stylesheet" href="telefon.css">
 <script src="peerjs.min.js"></script>
 <script src="turn.js"></script>
 <script src="polaczenie.js"></script>
+<script src="grafika.js"></script>
 </head>
 <body>
 <form id="join">
+  <div id="hero"></div>
   <h1>Mafia</h1>
   <label>Twoje imię<input id="name" maxlength="20" autocomplete="off" autocapitalize="words"></label>
   <label id="roomBox" hidden>Kod gry z ekranu laptopa<input id="room" maxlength="6" autocomplete="off" autocapitalize="characters"></label>
@@ -67,6 +27,7 @@
   <div class="top"><span id="me"></span><span id="stage"></span><span id="clock"></span></div>
   <div id="title"></div>
   <div id="text" role="status"></div>
+  <div id="pic"></div>
   <div id="list"></div>
   <button id="ok" class="main"></button>
   <button id="peek">Przytrzymaj, żeby podejrzeć</button>
@@ -196,6 +157,12 @@ function render() {
 
   if (acting) drawPicks(); else if (ph === "end") drawRoles(); else { $("list").replaceChildren(); listSig = ""; }
 
+  // Rysunek zależy tylko od etapu i ogłoszonego wyniku, nigdy od roli żywego gracza.
+  showPicture($("pic"), acting || ph === "end" ? "" : ph === "roles" && me.alive ? "back"
+    : (ph === "morning" || ph === "result") && me.alive ? e.role || (ph === "morning" ? "sunrise" : "hat")
+    : me.alive ? "hero" : "hat");
+  $("list").hidden = !$("pic").hidden;
+
   const ok = $("ok");
   ok.hidden = !(acting || (ph === "roles" && me.alive));
   ok.textContent = me.confirmed ? (ph === "roles" ? "Czekamy na innych" : "Zatwierdzone. Możesz jeszcze zmienić") : ph === "roles" ? "Rozumiem" : "Zatwierdź";
@@ -218,7 +185,9 @@ function drawPicks() {
     const items = who.map(p => [p.n, p.name]);
     if (vote) items.push(["abstain", "Wstrzymuję się"]);
     $("list").replaceChildren(...items.map(([id, name]) => {
-      const b = el("button", "", name);
+      const b = el("button");
+      if (id !== "abstain") b.append(person(id));
+      b.append(el("span", "", name));
       b.dataset.id = id;
       b.onclick = () => choose(id);
       return b;
@@ -234,7 +203,7 @@ function drawRoles() {
   listSig = "";
   $("list").replaceChildren(...[...s.players].sort(byName).map(p => {
     const d = el("div");
-    d.append(el("span", p.alive ? "" : "dead", p.name), el("small", "", ROLE[p.role] || ""));
+    d.append(el("span", p.alive ? "" : "dead", p.name), el("small", p.role === "mafia" ? "maf" : "", ROLE[p.role] || ""));
     return d;
   }));
 }
@@ -266,7 +235,7 @@ function fillSecret() {
     }
     return box.replaceChildren(...out);
   }
-  out.push(el("h2", "", ROLE[me.role]), el("p", "", s.phase === "night" ? TASK[me.role] : ABOUT[me.role]));
+  out.push(picture(me.role), el("h2", "", ROLE[me.role]), el("p", "", s.phase === "night" ? TASK[me.role] : ABOUT[me.role]));
   const list = (head, rows) => {
     if (!rows.length) return;
     const ul = el("ul");
@@ -307,6 +276,7 @@ function tickClock() {
 }
 setInterval(tickClock, 250);
 
+$("hero").append(picture("hero"));
 $("roomBox").hidden = !needRoom();
 $("hostLink").hidden = !overInternet || !!fromLink;        // gracze z linku tego nie potrzebują
 if (key && !needRoom()) connect();

@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#140a0f">
 <title>Mafia — ekran główny</title>
 <script src="qrcode.js"></script>
 <script src="peerjs.min.js"></script>
@@ -10,67 +11,9 @@
 <script src="gra.js"></script>
 <script src="most.js"></script>
 <script src="boty.js"></script>
-<style>
-  /* Pomysł na ekran: miasto nocą. Każdy gracz to okno. Światło gaśnie, gdy odpada. */
-  :root { --sky: #0d1522; --wall: #18243a; --line: #2b3b58; --text: #eef2f8; --dim: #93a3bd;
-          --lamp: #f5c451; --ink: #241a02; --red: #ff7a68; }
-  body.day { --sky: #24405c; --wall: #2f4f6f; --line: #4b6c8d; --dim: #c0d0e0; }
-  * { box-sizing: border-box; }
-  [hidden] { display: none !important; }
-  html, body { height: 100%; margin: 0; }
-  body { background: var(--sky); color: var(--text); font-family: Bahnschrift, "Segoe UI", system-ui, sans-serif;
-         display: flex; flex-direction: column; transition: background 1.5s; }
-  header { display: flex; justify-content: space-between; align-items: baseline; padding: 20px 36px 0; min-height: 84px; }
-  #stage { font-size: 34px; font-weight: 600; }
-  #clock { font-size: 60px; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1; }
-  #clock.low { color: var(--red); }
-  main { flex: 1; min-height: 0; overflow: auto; padding: 8px 36px 16px; display: flex; flex-direction: column; gap: 22px; }
-  #say { text-align: center; margin: auto 0; }
-  #big { font-size: clamp(38px, 5.4vw, 84px); font-weight: 700; line-height: 1.08; overflow-wrap: anywhere; }
-  #small { font-size: clamp(20px, 2vw, 30px); color: var(--dim); margin-top: 12px; }
-  #votes { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 6px 32px; font-size: 20px; }
-  #votes div { border-top: 1px solid var(--line); padding: 6px 0; }
-  #votes b { color: var(--lamp); }
-
-  #lobby { display: flex; gap: 40px; align-items: center; justify-content: center; margin: auto 0; flex-wrap: wrap; }
-  #qr { background: #fff; padding: 14px; border-radius: 10px; width: 290px; height: 290px; }
-  #qr svg { width: 100%; height: 100%; display: block; }
-  #join { max-width: 560px; }
-  #join h1 { font-size: 72px; margin: 0; line-height: 1; }
-  #join p { font-size: 24px; color: var(--dim); margin: 14px 0; line-height: 1.35; }
-  #url { font-size: 28px; overflow-wrap: anywhere; font-weight: 700; color: var(--lamp); user-select: all; }
-
-  #city { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 8px; }
-  .win { background: var(--lamp); color: var(--ink); min-height: 54px; padding: 6px 10px; border-radius: 3px;
-         font-size: 19px; font-weight: 600; line-height: 1.1; display: flex; flex-direction: column; justify-content: center;
-         overflow-wrap: anywhere; position: relative; transition: background 1s, color 1s; }
-  .win small { font-size: 14px; font-weight: 400; }
-  .win.dead { background: var(--wall); color: var(--dim); }
-  .win.dead span { text-decoration: line-through; }
-  .win.dead .maf { color: var(--red); font-weight: 700; }
-  .win.off { outline: 2px dashed var(--red); outline-offset: -2px; }
-  .win button { position: absolute; top: 2px; right: 2px; padding: 2px 8px; font-size: 16px; background: transparent;
-                color: inherit; border: 0; opacity: 0; }
-  .win:hover button, .win button:focus-visible { opacity: 1; }
-
-  #claims { display: flex; flex-direction: column; gap: 8px; }
-  #claims div, #notice { background: var(--text); color: #141c2a; padding: 10px 16px; border-radius: 6px; font-size: 22px;
-                         display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
-  footer { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; padding: 12px 36px 18px; border-top: 1px solid var(--line); }
-  button, select, input { font: inherit; }
-  button { font-size: 19px; padding: 10px 20px; border-radius: 6px; border: 1px solid var(--dim); background: transparent;
-           color: var(--text); cursor: pointer; }
-  button.main { background: var(--lamp); border-color: var(--lamp); color: var(--ink); font-weight: 700; }
-  button:disabled { opacity: .45; cursor: default; }
-  #claims button { color: #141c2a; border-color: #141c2a; }
-  button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px solid var(--text); outline-offset: 2px; }
-  #msg { color: var(--red); font-size: 19px; }
-  #settings { display: flex; gap: 10px 20px; flex-wrap: wrap; font-size: 17px; align-items: center; justify-content: center; }
-  #settings input[type=number] { width: 70px; padding: 5px; }
-  #settings input[type=checkbox] { width: 20px; height: 20px; vertical-align: middle; }
-  @media (max-height: 800px) { #qr { width: 230px; height: 230px; } #join h1 { font-size: 56px; } .win { min-height: 46px; font-size: 17px; } }
-  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
-</style>
+<script src="grafika.js"></script>
+<link rel="stylesheet" href="styl.css">
+<link rel="stylesheet" href="ekran.css">
 </head>
 <body>
 <header><div id="stage"></div><div id="clock"></div></header>
@@ -84,6 +27,7 @@
       <p id="how"></p>
       <div id="url"></div>
     </div>
+    <div id="hero"></div>
   </section>
   <section id="settings" hidden>
     <label>Mafia <input type="number" id="s-mafia" min="1" max="14"></label>
@@ -96,7 +40,10 @@
     <label><input type="checkbox" id="s-safeFirst"> Pierwsza noc bez ofiary</label>
     <button id="clear">Usuń wszystkich graczy</button>
   </section>
-  <section id="say"><div id="big"></div><div id="small"></div></section>
+  <section id="say">
+    <div id="mast"><b>Głos Miasta</b><span id="edition"></span></div>
+    <div id="big"></div><div id="small"></div><div id="pic"></div>
+  </section>
   <section id="votes"></section>
   <section id="city"></section>
 </main>
@@ -151,11 +98,21 @@ function words() {
   }
 }
 
+// Wynik ogłasza gazeta. Rysunek zależy tylko od tego, co i tak jest już ogłoszone wszystkim.
+function drawPaper() {
+  const e = s.event || {}, end = s.phase === "end";
+  const paper = ["morning", "result", "end"].includes(s.phase);
+  $("say").className = paper ? "paper" : "";
+  $("edition").textContent = end ? "Wydanie specjalne" : s.phase === "morning" ? "Wydanie poranne" : "Wydanie wieczorne";
+  showPicture($("pic"), !paper ? "" : end ? (s.winner === "mafia" ? "mafia" : "citizen") : e.role || (s.phase === "morning" ? "sunrise" : "hat"));
+}
+
 function render() {
   const ph = s.phase, lobby = ph === "lobby";
   const [stage, big, small] = words();
   $("stage").textContent = stage; $("big").textContent = big; $("small").textContent = small;
-  document.body.className = ["morning", "day", "vote", "result"].includes(ph) ? "day" : "";
+  document.body.className = ["morning", "day", "vote", "result"].includes(ph) ? "day" : lobby ? "lobby" : "";
+  drawPaper();
   $("settings").hidden = !lobby;
   $("lobby").hidden = !lobby && !showCode;       // kod można pokazać też w trakcie gry
   $("say").hidden = lobby || showCode;
@@ -173,6 +130,7 @@ function render() {
 
   const votes = ph === "result" || (ph === "end" && s.event && s.event.type === "vote") ? s.event.votes : [];
   $("votes").hidden = !votes.length || showCode;
+  document.body.classList.toggle("tight", !$("votes").hidden);   // z listą głosów gazeta jest mniejsza
   $("votes").replaceChildren(...votes.map(v => {
     const d = el("div");
     d.append(el("b", "", `${v.name || "Wstrzymali się"} (${v.voters.length}) `), v.voters.join(", "));
@@ -201,12 +159,16 @@ function drawCity() {
   const sig = s.phase + JSON.stringify(s.players);
   if (sig === citySig) return;
   citySig = sig;
+  const count = s.players.length;                // dużo graczy = mniejsze okna, żeby wszystkie były widoczne
+  $("city").style.setProperty("--h", count > 20 ? "76px" : count > 12 ? "92px" : "112px");
   $("city").replaceChildren(...s.players.map(p => {
     const w = el("div", "win" + (p.alive ? "" : " dead") + (p.alive && !p.online && s.phase !== "end" ? " off" : ""));
-    if (p.name.split(" ").some(word => word.length > 11)) w.style.fontSize = "14px";   // długie słowo ma się zmieścić
-    w.append(el("span", "", p.name));
-    if (p.role) w.append(el("small", p.role === "mafia" ? "maf" : "", ROLE[p.role]));
-    else if (!p.online) w.append(el("small", "", "rozłączony telefon"));
+    const plate = el("p");                       // tabliczka z imieniem pod oknem
+    if (p.name.length > 11) plate.style.fontSize = "16px";   // długie imię ma się zmieścić
+    plate.append(el("span", "", p.name));
+    w.append(person(p.n), plate);
+    if (p.role) plate.append(el("small", p.role === "mafia" ? "maf" : "", ROLE[p.role]));
+    else if (!p.online) plate.append(el("small", "", "rozłączony telefon"));
     if (p.alive && s.phase !== "end") {
       const x = el("button", "", "×");
       x.title = x.ariaLabel = `Usuń z gry: ${p.name}`;
@@ -322,6 +284,9 @@ function start() {
     if (n % 10 === 0) changed();                          // co 5 s: kto się rozłączył
   }, 500);
 }
+
+document.body.prepend(cityScene());
+$("hero").append(picture("hero"));
 
 // Dwie karty prowadziłyby dwie różne gry. Blokada wpuszcza jedną, druga czeka na jej zamknięcie.
 $("big").textContent = "Gra jest otwarta w innej karcie";
